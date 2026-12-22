@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "SN MultiPiP Tabs",
+  "version": "0.2.0",
+  "description": "Open independent floating local video previews from selected Chrome tabs. No audio capture or recording.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArVwFw3t3Vk73F1FV49UKx1z5ZKfS5rJTM7/zjFExji3IE6D5EabPyRqknX121gQTIJwIBJ8mgbmYlASNPNNqKro6rGzGH0PBlUhAdDcY+NmAmCL7b8k2C1QrAhIpcxSpwS1i486dKYXGZUhhZwrRQiMZGiJA7wgO1egQZtEU2r2P2QANlSfVuFJuuDI0fxnOyjzKUQyx/fIc/c3IZe0NMeN7kW49tHJjFi03cdz3n3aIotX5HAadjSDZ1phxATdnd5gyE2mWAgKRf0OWCHCgRXw4RmBlOaDheryjvoVB63SSbWO4ouyioC3XBFp83BfcSa6KAnJi3wySDVc7zbMRbwIDAQAB",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "tabCapture",
+    "offscreen",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "SN MultiPiP: open or close this tab preview"
+  }
+}

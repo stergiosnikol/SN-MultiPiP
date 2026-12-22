@@ -1,0 +1,8 @@
+SN MultiPiP Tabs v0.2.0 Windows x64 Beta
+Developed by Stergios Nikolaou | SN_Productions
+
+1. Install the Windows x64 beta using the installer. No administrator access needed. The installer registers only the local native messaging helper and extracts the unpacked Chrome extension.
+2. Open chrome://extensions in Google Chrome. Enable Developer mode if you choose to use unpacked extensions, then Load unpacked and select the extension folder in the installed app directory (default: %LOCALAPPDATA%\SN_Productions\SN MultiPiP Tabs\extension).
+3. Pin SN MultiPiP Tabs in the extension menu. Play a video and click the extension; repeat on another tab. Each floating window follows its own tab. Close a floating window or click the extension again to stop; navigating/closing its source tab also stops capture. Crop video to select the video region if needed.
+
+Windows x64 development beta. Built on a GitHub-hosted Windows runner; browser integration must still be tested by beta testers on Windows 10/11. This installer is not publisher-signed. Do not disable SmartScreen, Defender or other protections to install. If blocked, report the exact warning and skip installation. No microphone or audio capture, recording, network upload or persistent host permissions. The browser remains the source of audio and playback controls. Do not share private content or recordings while reporting bugs. Remove the extension in Chrome before uninstalling via Settings > Apps.

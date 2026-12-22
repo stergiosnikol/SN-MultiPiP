@@ -1,0 +1,58 @@
+name: Windows beta build and installer tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows-beta.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained Windows x64 helper
+        run: dotnet publish windows/SNMultiPiPHost.csproj -c Release -r win-x64 --self-contained true -o windows/publish
+      - name: Test native messaging on Windows
+        run: python windows/protocol-test.py windows/publish/SNMultiPiPHost.exe
+      - name: Check extension JavaScript
+        run: |
+          node --check windows/extension/worker.js
+          node --check windows/extension/capture.js
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
+          & $iscc windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test installer and uninstall on Windows
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "SNMultiPiP-install-test"
+          $file = Resolve-Path windows/installer/SN_MultiPiP_Tabs_v0.2.0_Windows_x64_Setup.exe
+          $p = Start-Process $file -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dest`"") -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.snproductions.multipip_tabs'
+          $manifest=(Get-Item $key).GetValue('')
+          if ($manifest -ne (Join-Path $dest 'native-host.json')) { throw 'Incorrect native messaging registration' }
+          $data=Get-Content $manifest -Raw | ConvertFrom-Json
+          if ($data.allowed_origins.Count -ne 1 -or $data.allowed_origins[0] -ne 'chrome-extension://ikcbjmnbehggkcaahhomgmeiichcknak/') { throw 'Unexpected extension allowlist' }
+          if (!(Test-Path (Join-Path $dest 'extension\manifest.json'))) { throw 'Extension missing' }
+          python windows/protocol-test.py (Join-Path $dest 'SNMultiPiPHost.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $u=Start-Process (Join-Path $dest 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru -Wait
+          if ($u.ExitCode -ne 0 -or (Test-Path $key)) { throw 'Uninstall failed to remove its registry key' }
+          Write-Host 'Installer and uninstaller passed.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SN_MultiPiP_Tabs_Windows_x64_Setup
+          path: windows/installer/SN_MultiPiP_Tabs_v0.2.0_Windows_x64_Setup.exe
+          if-no-files-found: error
