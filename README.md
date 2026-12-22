@@ -1,2 +1,43 @@
-# SN-MultiPiP
-Multiple floating video previews for Google Chrome on macOS Apple Silicon, developed by Stergios Nikolaou (SN_Productions).
+# SN MultiPiP Tabs · v0.2.0 Beta
+
+**Multiple floating video previews in Google Chrome for macOS.**
+
+Developed by Stergios Nikolaou | SN_Productions.
+
+Each preview follows the particular browser tab you select, even if you switch to another tab. The local companion displays each selected source in its own resizable, movable, always-on-top macOS window. Up to six previews are supported by the prototype; two independent sources were tested on a Mac mini M4 Pro.
+
+## Download
+
+[Download v0.2.0 for Apple Silicon macOS](https://github.com/stergiosnikol/SN-MultiPiP/releases/download/v0.2.0/SN_MultiPiP_Tabs_v0.2.0_macOS_ARM64.zip)
+
+## Requirements
+
+- macOS 14 or newer on Apple Silicon (ARM64)
+- Google Chrome 116 or newer (tested on Chrome 159)
+- Permission to load an unpacked Chrome extension through Developer mode
+- No separate framework, Python runtime, or third-party package needed for the prebuilt release
+
+## Installation
+
+1. Extract the entire ZIP into a permanent folder, such as your Documents folder. Keep the companion app and `extension` folder together. Do not move or delete the folder after installation.
+2. In Terminal, run `bash ` followed by the path to the extracted `register-host.sh` (drag the script into Terminal after typing `bash `, then press Return). This registers one user-level Chrome Native Messaging host, restricted to the included extension ID. It does not modify existing extensions or grant screen recording permission.
+3. In Chrome open `chrome://extensions`, enable Developer mode only if you choose to use an unpacked extension, and click **Load unpacked**. Select the extracted `extension` folder. Pin **SN MultiPiP Tabs** in Chrome's Extensions menu.
+4. Open a video in a normal tab and click SN MultiPiP Tabs. Switch to a second tab, play another video, and click the same icon again.
+5. Close a floating window, or click the extension on that source tab again, to end its preview. Closing or navigating the source tab also stops that capture. If automatic cropping is imperfect, click **Crop video** on the floating window and drag a rectangle over the video, or **Reset** to show the full tab.
+
+This is a development beta, distributed outside the Chrome Web Store. The native helper is locally ad-hoc signed, not Apple-notarized. macOS may block downloaded executables; if that happens, do not disable system security protections. This release has been verified on the developer's Mac, not on a fresh machine downloaded from GitHub.
+
+## Privacy and limitations
+
+- The extension accesses a tab only after you explicitly click the extension on that tab. Video frames pass in memory to the local native helper via Chrome Native Messaging. No remote server, recording, microphone capture, or audio capture. Audio remains with the source browser.
+- The extension uses `activeTab`, `scripting`, `tabCapture`, `offscreen`, and `nativeMessaging`; it declares no persistent website host permissions. The helper is authorized for its exact extension ID only.
+- This is a local video preview, not the browser's built-in Picture-in-Picture API. It displays the selected tab/cropped region; controls stay in the original browser tab. Leave source tabs open. Protected video, sites that pause background media, layouts that change size, and different browsers may not work as expected. Keep private previews out of any unrelated full-display sharing.
+- The tested version displayed two distinct sample videos separately and kept the first source after changing tabs. Longer playback and compatibility across sites are still being evaluated.
+
+## Uninstall
+
+Close all previews. Remove only **SN MultiPiP Tabs** from `chrome://extensions`. Remove the specific `com.snproductions.multipip_tabs.json` file from `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` if you no longer want the helper, then remove the extracted application folder. Leave other extensions, browser settings and native hosts untouched.
+
+## Release format
+
+The ZIP contains the unpacked Chrome extension, compiled native companion, registration script, and these instructions. No browser profile, user media, captured frames, or personal settings are included. The native helper is distributed as a binary in this beta.
