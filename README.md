@@ -1,23 +1,36 @@
 # SN MultiPiP Tabs · v0.2.0 Beta
 
-**Multiple floating video previews in Google Chrome for macOS.**
+**Multiple floating video previews in Google Chrome for macOS and Windows.**
 
 Developed by Stergios Nikolaou | SN_Productions.
 
 Each preview follows the particular browser tab you select, even if you switch to another tab. The local companion displays each selected source in its own resizable, movable, always-on-top macOS window. Up to six previews are supported by the prototype; two independent sources were tested on a Mac mini M4 Pro.
 
-## Download
+## Downloads
+
+### Windows x64 Beta 1 — seeking testers
+
+[Download the Windows x64 installer](https://github.com/stergiosnikol/SN-MultiPiP/releases/tag/v0.2.0-windows-beta.1).
+
+Built and tested in a Windows x64 GitHub Actions runner: [native helper, installer and uninstaller](https://github.com/stergiosnikol/SN-MultiPiP/actions/runs/51049613697). Full Chrome integration and compatibility with Windows 10 22H2/11 need real-world beta testers. The installer is not publisher-signed. Do not disable SmartScreen, Defender or other protections to install it.
+
+1. Run the installer only if your system permits it. It installs per-user, registers only the local native messaging host, and includes the unpacked extension.
+2. In Chrome open `chrome://extensions`, enable Developer mode if you choose to use an unpacked extension, and click Load unpacked. Select the installed `extension` folder (default: `%LOCALAPPDATA%\SN_Productions\SN MultiPiP Tabs\extension`). Pin **SN MultiPiP Tabs**.
+3. Play a video and click the extension. Repeat in another tab. Close each floating window when finished. Report Windows version, Chrome version, expected/actual behavior and any errors without including private images or content.
+4. Uninstall: remove **SN MultiPiP Tabs** in Chrome Extensions, then uninstall the application from Windows Settings → Apps.
+
+### macOS Apple Silicon Beta
 
 [Download v0.2.0 for Apple Silicon macOS](https://github.com/stergiosnikol/SN-MultiPiP/releases/download/v0.2.0/SN_MultiPiP_Tabs_v0.2.0_macOS_ARM64.zip)
 
-## Requirements
+## macOS requirements
 
 - macOS 14 or newer on Apple Silicon (ARM64)
 - Google Chrome 116 or newer (tested on Chrome 159)
 - Permission to load an unpacked Chrome extension through Developer mode
 - No separate framework, Python runtime, or third-party package needed for the prebuilt release
 
-## Installation
+## macOS installation
 
 1. Extract the entire ZIP into a permanent folder, such as your Documents folder. Keep the companion app and `extension` folder together. Do not move or delete the folder after installation.
 2. In Terminal, run `bash ` followed by the path to the extracted `register-host.sh` (drag the script into Terminal after typing `bash `, then press Return). This registers one user-level Chrome Native Messaging host, restricted to the included extension ID. It does not modify existing extensions or grant screen recording permission.
@@ -34,10 +47,10 @@ This is a development beta, distributed outside the Chrome Web Store. The native
 - This is a local video preview, not the browser's built-in Picture-in-Picture API. It displays the selected tab/cropped region; controls stay in the original browser tab. Leave source tabs open. Protected video, sites that pause background media, layouts that change size, and different browsers may not work as expected. Keep private previews out of any unrelated full-display sharing.
 - The tested version displayed two distinct sample videos separately and kept the first source after changing tabs. Longer playback and compatibility across sites are still being evaluated.
 
-## Uninstall
+## macOS uninstall
 
 Close all previews. Remove only **SN MultiPiP Tabs** from `chrome://extensions`. Remove the specific `com.snproductions.multipip_tabs.json` file from `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` if you no longer want the helper, then remove the extracted application folder. Leave other extensions, browser settings and native hosts untouched.
 
-## Release format
+## macOS release format
 
 The ZIP contains the unpacked Chrome extension, compiled native companion, registration script, and these instructions. No browser profile, user media, captured frames, or personal settings are included. The native helper is distributed as a binary in this beta.
