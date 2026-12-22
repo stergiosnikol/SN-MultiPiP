@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text.Json;
@@ -115,6 +116,7 @@ internal sealed class Preview : Form
 }
 internal sealed class PreviewSurface : Control
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal RectangleF Crop {get;set;}=new(0,0,1,1);
     public bool Selecting {get;private set;}
     public event Action? CropChanged;
