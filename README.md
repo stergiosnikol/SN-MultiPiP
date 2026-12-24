@@ -1,4 +1,4 @@
-# SN MultiPiP Tabs · v0.2.0 Beta
+# SN MultiPiP Tabs · Beta
 
 **Multiple floating video previews in Google Chrome for macOS and Windows.**
 
@@ -21,7 +21,9 @@ Built and tested in a Windows x64 GitHub Actions runner: [native helper, install
 
 ### macOS Apple Silicon Beta
 
-[Download v0.2.0 for Apple Silicon macOS](https://github.com/stergiosnikol/SN-MultiPiP/releases/download/v0.2.0/SN_MultiPiP_Tabs_v0.2.0_macOS_ARM64.zip)
+[Download v0.2.1 for Apple Silicon macOS](https://github.com/stergiosnikol/SN-MultiPiP/releases/download/v0.2.1/SN_MultiPiP_Tabs_v0.2.1_macOS_ARM64.zip)
+
+**New in macOS v0.2.1:** Click **↩ Back to Tab** to focus the original Chrome tab and close only its floating preview. Windows Beta 1 remains unchanged.
 
 ## macOS requirements
 
