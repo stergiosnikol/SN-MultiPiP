@@ -21,9 +21,9 @@ Built and tested in a Windows x64 GitHub Actions runner: [native helper, install
 
 ### macOS Apple Silicon Beta
 
-[Download v0.2.1 for Apple Silicon macOS](https://github.com/stergiosnikol/SN-MultiPiP/releases/download/v0.2.1/SN_MultiPiP_Tabs_v0.2.1_macOS_ARM64.zip)
+[Download v0.2.2 for Apple Silicon macOS](https://github.com/stergiosnikol/SN-MultiPiP/releases/download/v0.2.2/SN_MultiPiP_Tabs_v0.2.2_macOS_ARM64.zip)
 
-**New in macOS v0.2.1:** Click **↩ Back to Tab** to focus the original Chrome tab and close only its floating preview. Windows Beta 1 remains unchanged.
+**New in macOS v0.2.2:** **−10s**, **Play / Pause**, **+10s** operate the original video directly from its floating preview. **↩ Back to Tab** continues to focus the source Chrome tab and close only its preview. Windows Beta 1 remains unchanged.
 
 ## macOS requirements
 
@@ -38,7 +38,7 @@ Built and tested in a Windows x64 GitHub Actions runner: [native helper, install
 2. In Terminal, run `bash ` followed by the path to the extracted `register-host.sh` (drag the script into Terminal after typing `bash `, then press Return). This registers one user-level Chrome Native Messaging host, restricted to the included extension ID. It does not modify existing extensions or grant screen recording permission.
 3. In Chrome open `chrome://extensions`, enable Developer mode only if you choose to use an unpacked extension, and click **Load unpacked**. Select the extracted `extension` folder. Pin **SN MultiPiP Tabs** in Chrome's Extensions menu.
 4. Open a video in a normal tab and click SN MultiPiP Tabs. Switch to a second tab, play another video, and click the same icon again.
-5. Close a floating window, or click the extension on that source tab again, to end its preview. Closing or navigating the source tab also stops that capture. If automatic cropping is imperfect, click **Crop video** on the floating window and drag a rectangle over the video, or **Reset** to show the full tab.
+5. Use **−10s**, **Play / Pause**, **+10s** or **↩ Back to Tab** on the floating window. Close a floating window, or click the extension on that source tab again, to end its preview. Closing or navigating the source tab also stops that capture. If automatic cropping is imperfect, click **Crop video** on the floating window and drag a rectangle over the video, or **Reset** to show the full tab.
 
 This is a development beta, distributed outside the Chrome Web Store. The native helper is locally ad-hoc signed, not Apple-notarized. macOS may block downloaded executables; if that happens, do not disable system security protections. This release has been verified on the developer's Mac, not on a fresh machine downloaded from GitHub.
 
@@ -46,8 +46,8 @@ This is a development beta, distributed outside the Chrome Web Store. The native
 
 - The extension accesses a tab only after you explicitly click the extension on that tab. Video frames pass in memory to the local native helper via Chrome Native Messaging. No remote server, recording, microphone capture, or audio capture. Audio remains with the source browser.
 - The extension uses `activeTab`, `scripting`, `tabCapture`, `offscreen`, and `nativeMessaging`; it declares no persistent website host permissions. The helper is authorized for its exact extension ID only.
-- This is a local video preview, not the browser's built-in Picture-in-Picture API. It displays the selected tab/cropped region; controls stay in the original browser tab. Leave source tabs open. Protected video, sites that pause background media, layouts that change size, and different browsers may not work as expected. Keep private previews out of any unrelated full-display sharing.
-- The tested version displayed two distinct sample videos separately and kept the first source after changing tabs. Longer playback and compatibility across sites are still being evaluated.
+- This is a local video preview, not the browser's built-in Picture-in-Picture API. It displays the selected tab/cropped region; the macOS transport controls operate the selected source video. Some restricted or embedded players may not expose those controls; live streams without a seekable range cannot seek. Leave source tabs open. Protected video, sites that pause background media, layouts that change size, and different browsers may not work as expected. Keep private previews out of any unrelated full-display sharing.
+- The tested version displayed two distinct sample videos separately and kept the first source after changing tabs. macOS v0.2.2 was tested with a silent local video (20s → 10s → 20s, play, pause, Back to Tab); compatibility across sites is still being evaluated.
 
 ## macOS uninstall
 
