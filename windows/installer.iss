@@ -1,5 +1,5 @@
 #define MyAppName "SN MultiPiP Tabs"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.2.2"
 [Setup]
 AppId={{BA139BCE-2E88-4A76-8EDC-232F3B1A2F75}
 AppName={#MyAppName}
@@ -13,7 +13,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19045
 DisableProgramGroupPage=yes
 OutputDir=installer
-OutputBaseFilename=SN_MultiPiP_Tabs_v0.2.0_Windows_x64_Setup
+OutputBaseFilename=SN_MultiPiP_Tabs_v0.2.2_Windows_x64_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

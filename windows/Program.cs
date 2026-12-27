@@ -33,6 +33,19 @@ internal static class Program
         using var ms=new MemoryStream(); sample.Save(ms,ImageFormat.Jpeg);
         var frame=Convert.ToBase64String(ms.ToArray());
         if(!first.Receive(frame)||!second.Receive(frame)||!first.TopMost||!second.TopMost) return 6;
+        var commands=new List<string>();var other=new List<string>();
+        first.TransportRequested+=commands.Add;second.TransportRequested+=other.Add;
+        first.ReturnRequested+=()=>commands.Add("return");
+        first.Show();second.Show();Application.DoEvents();
+        foreach(var name in new[]{"back10","toggle","forward10","return"}){
+            if(first.Controls.Find(name,true).SingleOrDefault() is not Button button) return 7;
+            button.PerformClick();
+        }
+        if(!commands.SequenceEqual(new[]{"back10","toggle","forward10","return"})||other.Count!=0)return 8;
+        first.ReportStatus("Paused");
+        if(first.Controls.Find("mediaStatus",true).SingleOrDefault()?.Text!="Paused")return 9;
+        if(second.Controls.Find("mediaStatus",true).SingleOrDefault()?.Text=="Paused")return 10;
+        second.Close();first.Close();
         return 0;
     }
 }
@@ -74,7 +87,7 @@ internal sealed class Host : ApplicationContext
     }
     private void Handle(JsonElement message)
     {
-        if(ending||!message.TryGetProperty("tabId",out var id)||!id.TryGetInt32(out int tabId)||!message.TryGetProperty("type",out var t)||t.ValueKind!=JsonValueKind.String)return;
+        if(ending||!message.TryGetProperty("tabId",out var id)||id.ValueKind!=JsonValueKind.Number||!id.TryGetInt32(out int tabId)||!message.TryGetProperty("type",out var t)||t.ValueKind!=JsonValueKind.String)return;
         switch(t.GetString()){
             case "open":
                 if(windows.ContainsKey(tabId)||windows.Count>=6)return;
@@ -83,7 +96,13 @@ internal sealed class Host : ApplicationContext
                     if(raw.TryGetProperty("x",out var x)&&x.TryGetSingle(out var a)&&raw.TryGetProperty("y",out var y)&&y.TryGetSingle(out var b)&&raw.TryGetProperty("w",out var w)&&w.TryGetSingle(out var c)&&raw.TryGetProperty("h",out var h)&&h.TryGetSingle(out var d)&&float.IsFinite(a)&&float.IsFinite(b)&&float.IsFinite(c)&&float.IsFinite(d)&&a>=0&&b>=0&&c>.02f&&d>.02f&&a+c<=1.00001f&&b+d<=1.00001f)crop=new(a,b,c,d);
                 }
                 var view=new Preview(tabId,++ordinal,crop);windows.Add(tabId,view);
+                if(message.TryGetProperty("mediaStatus",out var mediaStatus)&&mediaStatus.ValueKind==JsonValueKind.String&&mediaStatus.GetString() is {Length:<80} initial)view.ReportStatus(initial);
+                view.TransportRequested+=command=>Send(new{type="transport",tabId,command});
+                view.ReturnRequested+=()=>Send(new{type="return",tabId});
                 view.FormClosed+=(_,_)=>{if(windows.Remove(tabId))Send(new{type="stop",tabId});};view.Show();break;
+            case "transportStatus":
+                if(windows.TryGetValue(tabId,out var controlled)&&message.TryGetProperty("message",out var m)&&m.ValueKind==JsonValueKind.String&&m.GetString() is {Length:<80} status)controlled.ReportStatus(status);
+                break;
             case "close":
                 if(windows.Remove(tabId,out var p)){p.Close();p.Dispose();}break;
             case "frame":
@@ -98,19 +117,40 @@ internal sealed class Host : ApplicationContext
 internal sealed class Preview : Form
 {
     private readonly PreviewSurface surface;
+    private readonly Label mediaStatus;
+    public event Action<string>? TransportRequested;
+    public event Action? ReturnRequested;
+    public void ReportStatus(string status)=>mediaStatus.Text=status;
     public Preview(int tabId,int ordinal,RectangleF? crop)
     {
         Text=$"SN MultiPiP • Tab {ordinal}";TopMost=true;ShowInTaskbar=false;
         FormBorderStyle=FormBorderStyle.SizableToolWindow;StartPosition=FormStartPosition.Manual;
-        MinimumSize=new Size(270,180);ClientSize=new Size(420,285);
+        MinimumSize=new Size(340,235);ClientSize=new Size(420,345);AutoScaleMode=AutoScaleMode.Dpi;
         var area=Screen.PrimaryScreen?.WorkingArea??new Rectangle(0,0,1280,720);
         Location=new Point(Math.Max(area.Left,area.Right-Width-18-((ordinal-1)%3)*35),Math.Max(area.Top,area.Top+40+((ordinal-1)%4)*45));
         surface=new PreviewSurface{Dock=DockStyle.Fill,Crop=crop??new RectangleF(0,0,1,1)};
-        var row=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=39,FlowDirection=FlowDirection.LeftToRight,Padding=new Padding(5,4,0,0),WrapContents=false};
+        var controls=new TableLayoutPanel{Dock=DockStyle.Bottom,Height=105,ColumnCount=1,RowCount=3,Padding=new Padding(5,2,5,2)};
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        for(int i=0;i<3;i++)controls.RowStyles.Add(new RowStyle(SizeType.Percent,100f/3));
+        FlowLayoutPanel Row()=>new(){Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,Padding=System.Windows.Forms.Padding.Empty,Margin=System.Windows.Forms.Padding.Empty,WrapContents=false};
+        Button ControlButton(string name,string title,string hint,Action action){
+            var b=new Button{Name=name,Text=title,AutoSize=true,Margin=new Padding(3,3,3,3),AccessibleName=hint};
+            b.Click+=(_,_)=>action();return b;
+        }
+        var toolbar=Row();var rewind=ControlButton("back10","−10s","Seek back ten seconds",()=>{ReportStatus("…");TransportRequested?.Invoke("back10");});
+        var play=ControlButton("toggle","Play / Pause","Play or pause video",()=>{ReportStatus("…");TransportRequested?.Invoke("toggle");});
+        var forward=ControlButton("forward10","+10s","Seek forward ten seconds",()=>{ReportStatus("…");TransportRequested?.Invoke("forward10");});
+        toolbar.Controls.AddRange([rewind,play,forward]);
+        var backRow=Row();var back=ControlButton("return","↩ Back to Tab","Return to original Chrome tab",()=>ReturnRequested?.Invoke());
+        mediaStatus=new Label{Name="mediaStatus",AutoSize=false,AutoEllipsis=true,Text="Ready",Size=new Size(185,25),TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(5,3,0,0)};
+        backRow.Controls.AddRange([back,mediaStatus]);
+        var row=Row();
         var cropButton=new Button{Text="Crop video",AutoSize=true};var reset=new Button{Text="Reset",AutoSize=true};var pin=new CheckBox{Text="Always on top",AutoSize=true,Checked=true,Margin=new Padding(8,7,0,0)};
         cropButton.Click+=(_,_)=>surface.BeginCrop();reset.Click+=(_,_)=>surface.ResetCrop();pin.CheckedChanged+=(_,_)=>TopMost=pin.Checked;
         surface.CropChanged+=()=>cropButton.Text=surface.Selecting?"Drag area…":"Crop video";
-        row.Controls.AddRange([cropButton,reset,pin]);Controls.Add(surface);Controls.Add(row);
+        row.Controls.AddRange([cropButton,reset,pin]);
+        controls.Controls.Add(toolbar,0,0);controls.Controls.Add(backRow,0,1);controls.Controls.Add(row,0,2);
+        Controls.Add(surface);Controls.Add(controls);
     }
     public bool Receive(string jpeg){try{var bytes=Convert.FromBase64String(jpeg);using var stream=new MemoryStream(bytes);using var image=Image.FromStream(stream,true,true);if(image.Width<1||image.Height<1||image.Width>1920||image.Height>1080)return false;surface.Receive(new Bitmap(image));return true;}catch(ArgumentException){return false;}catch(FormatException){return false;}catch(OutOfMemoryException){return false;}}
 }

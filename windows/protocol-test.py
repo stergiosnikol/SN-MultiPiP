@@ -29,11 +29,12 @@ def png():
 try:
     frame=base64.b64encode(png()).decode()
     send({'type':'open','tabId':5,'crop':None});send({'type':'open','tabId':8,'crop':{'x':0,'y':0,'w':1,'h':1}})
+    send({'type':'transportStatus','tabId':5,'message':'Paused'});send({'type':'transportStatus','tabId':8,'message':'+10s'});send({'type':'transportStatus','tabId':99,'message':'ignored'});send({'type':'transportStatus','tabId':5,'message':123})
     send({'type':'frame','tabId':5,'jpeg':frame});ack(5,True)
     send({'type':'frame','tabId':8,'jpeg':frame});ack(8,True)
     send({'type':'close','tabId':5});send({'type':'frame','tabId':5,'jpeg':frame});ack(5,False)
     send({'type':'frame','tabId':8,'jpeg':frame});ack(8,True)
     send({'type':'close','tabId':8});p.stdin.close();assert p.wait(timeout=30)==0
-    print('Windows native-host tests passed: origin validation, crop geometry, two windows, image decoding, separate close, EOF cleanup.')
+    print('Windows native-host tests passed: origin validation, crop geometry, two windows, playback controls and routing, status messages, image decoding, separate close, EOF cleanup.')
 finally:
     if p.poll() is None:p.kill();p.wait()

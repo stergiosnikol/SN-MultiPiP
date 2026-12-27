@@ -25,6 +25,8 @@ jobs:
         run: |
           node --check windows/extension/worker.js
           node --check windows/extension/capture.js
+          cd windows
+          node worker-test.js
       - name: Build installer
         shell: pwsh
         run: |
@@ -37,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $dest = Join-Path $env:RUNNER_TEMP "SNMultiPiP-install-test"
-          $file = Resolve-Path windows/installer/SN_MultiPiP_Tabs_v0.2.0_Windows_x64_Setup.exe
+          $file = Resolve-Path windows/installer/SN_MultiPiP_Tabs_v0.2.2_Windows_x64_Setup.exe
           $p = Start-Process $file -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dest`"") -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
           $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.snproductions.multipip_tabs'
@@ -54,5 +56,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SN_MultiPiP_Tabs_Windows_x64_Setup
-          path: windows/installer/SN_MultiPiP_Tabs_v0.2.0_Windows_x64_Setup.exe
+          path: windows/installer/SN_MultiPiP_Tabs_v0.2.2_Windows_x64_Setup.exe
           if-no-files-found: error
