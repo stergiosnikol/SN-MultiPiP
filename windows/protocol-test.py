@@ -35,6 +35,6 @@ try:
     send({'type':'close','tabId':5});send({'type':'frame','tabId':5,'jpeg':frame});ack(5,False)
     send({'type':'frame','tabId':8,'jpeg':frame});ack(8,True)
     send({'type':'close','tabId':8});p.stdin.close();assert p.wait(timeout=30)==0
-    print('Windows native-host tests passed: origin validation, crop geometry, two windows, playback controls and routing, status messages, image decoding, separate close, EOF cleanup.')
+    print('Windows native-host tests passed: origin validation, crop geometry, two windows, playback controls and routing, fullscreen/overlay geometry and z-order, status messages, image decoding, separate close, EOF cleanup.')
 finally:
     if p.poll() is None:p.kill();p.wait()

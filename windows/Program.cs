@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text.Json;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace SNMultiPiP;
@@ -45,7 +46,20 @@ internal static class Program
         first.ReportStatus("Paused");
         if(first.Controls.Find("mediaStatus",true).SingleOrDefault()?.Text!="Paused")return 9;
         if(second.Controls.Find("mediaStatus",true).SingleOrDefault()?.Text=="Paused")return 10;
-        second.Close();first.Close();
+        var group=new List<Preview>{first,second};
+        foreach(var v in group){v.BeforeExpand+=p=>PreviewGroup.PrepareExpand(p,group);v.LayoutChanged+=()=>PreviewGroup.Update(group);}
+        var old=first.Bounds;var small=second.Bounds;
+        second.SetPinPreference(false);if(second.TopMost)return 11;
+        if(first.Controls.Find("expand",true).SingleOrDefault() is not Button expand)return 12;
+        expand.PerformClick();Application.DoEvents();
+        if(!first.Expanded||first.Bounds!=Screen.FromControl(first).WorkingArea||second.Bounds!=small||!second.TopMost||!PreviewGroup.IsAbove(second,first))return 13;
+        first.Activate();Application.DoEvents();if(!PreviewGroup.IsAbove(second,first))return 14;
+        using var third=new Preview(3,3,null);group.Add(third);third.Show();PreviewGroup.Update(group);Application.DoEvents();if(!PreviewGroup.IsAbove(third,first))return 15;
+        expand.PerformClick();Application.DoEvents();if(first.Expanded||first.Bounds!=old||second.TopMost)return 16;
+        first.ToggleExpanded();second.ToggleExpanded();Application.DoEvents();
+        if(first.Expanded||!second.Expanded||!PreviewGroup.IsAbove(first,second))return 17;
+        group.Remove(second);second.Close();PreviewGroup.Update(group);if(first.IsDisposed||!first.Visible||first.Expanded||third.IsDisposed)return 18;
+        group.Clear();third.Close();first.Close();
         return 0;
     }
 }
@@ -99,12 +113,14 @@ internal sealed class Host : ApplicationContext
                 if(message.TryGetProperty("mediaStatus",out var mediaStatus)&&mediaStatus.ValueKind==JsonValueKind.String&&mediaStatus.GetString() is {Length:<80} initial)view.ReportStatus(initial);
                 view.TransportRequested+=command=>Send(new{type="transport",tabId,command});
                 view.ReturnRequested+=()=>Send(new{type="return",tabId});
-                view.FormClosed+=(_,_)=>{if(windows.Remove(tabId))Send(new{type="stop",tabId});};view.Show();break;
+                view.BeforeExpand+=p=>PreviewGroup.PrepareExpand(p,windows.Values);
+                view.LayoutChanged+=()=>PreviewGroup.Update(windows.Values);
+                view.FormClosed+=(_,_)=>{if(windows.Remove(tabId))Send(new{type="stop",tabId});PreviewGroup.Update(windows.Values);};view.Show();PreviewGroup.Update(windows.Values);break;
             case "transportStatus":
                 if(windows.TryGetValue(tabId,out var controlled)&&message.TryGetProperty("message",out var m)&&m.ValueKind==JsonValueKind.String&&m.GetString() is {Length:<80} status)controlled.ReportStatus(status);
                 break;
             case "close":
-                if(windows.Remove(tabId,out var p)){p.Close();p.Dispose();}break;
+                if(windows.Remove(tabId,out var p)){p.Close();p.Dispose();PreviewGroup.Update(windows.Values);}break;
             case "frame":
                 bool rendered=false;
                 if(windows.TryGetValue(tabId,out var preview)&&message.TryGetProperty("jpeg",out var jpeg)&&jpeg.ValueKind==JsonValueKind.String){var s=jpeg.GetString();if(s is {Length:>0 and <1500000})rendered=preview.Receive(s);}
@@ -114,10 +130,45 @@ internal sealed class Host : ApplicationContext
     private void Shutdown(){if(ending)return;ending=true;var all=windows.Values.ToList();windows.Clear();foreach(var window in all){window.Close();window.Dispose();}ExitThread();}
     protected override void Dispose(bool disposing){if(disposing){dispatcher.Dispose();input.Dispose();output.Dispose();}base.Dispose(disposing);}
 }
+// Manage z-order without ownership (closing a large preview must never close small ones).
+internal static class PreviewGroup
+{
+    private static readonly IntPtr HWND_TOPMOST=new(-1);
+    private const uint SWP_NOSIZE=0x0001,SWP_NOMOVE=0x0002,SWP_NOACTIVATE=0x0010,SWP_NOOWNERZORDER=0x0200;
+    [DllImport("user32.dll",SetLastError=true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd,IntPtr hWndInsertAfter,int X,int Y,int cx,int cy,uint uFlags);
+    [DllImport("user32.dll")]private static extern IntPtr GetWindow(IntPtr hWnd,uint uCmd);
+    internal static bool IsAbove(Preview upper,Preview lower){
+        if(!upper.IsHandleCreated||!lower.IsHandleCreated)return false;
+        // GW_HWNDPREV moves upward in the Z-order. No other windows are modified.
+        IntPtr h=lower.Handle;
+        for(int i=0;i<4096;i++){h=GetWindow(h,3);if(h==IntPtr.Zero)return false;if(h==upper.Handle)return true;}
+        return false;
+    }
+    internal static void PrepareExpand(Preview target,IEnumerable<Preview> group){
+        foreach(var other in group.ToArray())if(other!=target&&other.Expanded)other.RestoreSize();
+    }
+    internal static void Update(IEnumerable<Preview> group){
+        var all=group.Where(p=>!p.IsDisposed&&!p.Disposing).ToArray();
+        var expanded=all.FirstOrDefault(p=>p.Expanded);
+        foreach(var p in all)p.ApplyOverlay(expanded!=null&&p!=expanded);
+        if(expanded==null||!expanded.IsHandleCreated)return;
+        foreach(var p in all)
+            if(p!=expanded&&p.Visible&&p.IsHandleCreated&&!IsAbove(p,expanded))
+                SetWindowPos(p.Handle,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
+    }
+}
 internal sealed class Preview : Form
 {
     private readonly PreviewSurface surface;
     private readonly Label mediaStatus;
+    private readonly Button expandButton;
+    private Rectangle restoredBounds;
+    private bool pinnedPreference=true,overlayMode,layoutQueued;
+    public bool Expanded {get;private set;}
+    public event Action<Preview>? BeforeExpand;
+    public event Action? LayoutChanged;
     public event Action<string>? TransportRequested;
     public event Action? ReturnRequested;
     public void ReportStatus(string status)=>mediaStatus.Text=status;
@@ -125,7 +176,7 @@ internal sealed class Preview : Form
     {
         Text=$"SN MultiPiP • Tab {ordinal}";TopMost=true;ShowInTaskbar=false;
         FormBorderStyle=FormBorderStyle.SizableToolWindow;StartPosition=FormStartPosition.Manual;
-        MinimumSize=new Size(340,235);ClientSize=new Size(420,345);AutoScaleMode=AutoScaleMode.Dpi;
+        MinimumSize=new Size(380,235);ClientSize=new Size(440,345);AutoScaleMode=AutoScaleMode.Dpi;MaximizeBox=true;MinimizeBox=false;
         var area=Screen.PrimaryScreen?.WorkingArea??new Rectangle(0,0,1280,720);
         Location=new Point(Math.Max(area.Left,area.Right-Width-18-((ordinal-1)%3)*35),Math.Max(area.Top,area.Top+40+((ordinal-1)%4)*45));
         surface=new PreviewSurface{Dock=DockStyle.Fill,Crop=crop??new RectangleF(0,0,1,1)};
@@ -142,15 +193,48 @@ internal sealed class Preview : Form
         var forward=ControlButton("forward10","+10s","Seek forward ten seconds",()=>{ReportStatus("…");TransportRequested?.Invoke("forward10");});
         toolbar.Controls.AddRange([rewind,play,forward]);
         var backRow=Row();var back=ControlButton("return","↩ Back to Tab","Return to original Chrome tab",()=>ReturnRequested?.Invoke());
-        mediaStatus=new Label{Name="mediaStatus",AutoSize=false,AutoEllipsis=true,Text="Ready",Size=new Size(185,25),TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(5,3,0,0)};
-        backRow.Controls.AddRange([back,mediaStatus]);
+        expandButton=ControlButton("expand","Full Screen","Fill display with other previews above",ToggleExpanded);
+        mediaStatus=new Label{Name="mediaStatus",AutoSize=false,AutoEllipsis=true,Text="Ready",Size=new Size(125,25),TextAlign=ContentAlignment.MiddleLeft,Margin=new Padding(5,3,0,0)};
+        backRow.Controls.AddRange([back,expandButton,mediaStatus]);
         var row=Row();
         var cropButton=new Button{Text="Crop video",AutoSize=true};var reset=new Button{Text="Reset",AutoSize=true};var pin=new CheckBox{Text="Always on top",AutoSize=true,Checked=true,Margin=new Padding(8,7,0,0)};
-        cropButton.Click+=(_,_)=>surface.BeginCrop();reset.Click+=(_,_)=>surface.ResetCrop();pin.CheckedChanged+=(_,_)=>TopMost=pin.Checked;
+        cropButton.Click+=(_,_)=>surface.BeginCrop();reset.Click+=(_,_)=>surface.ResetCrop();pin.CheckedChanged+=(_,_)=>SetPinPreference(pin.Checked);
         surface.CropChanged+=()=>cropButton.Text=surface.Selecting?"Drag area…":"Crop video";
         row.Controls.AddRange([cropButton,reset,pin]);
         controls.Controls.Add(toolbar,0,0);controls.Controls.Add(backRow,0,1);controls.Controls.Add(row,0,2);
         Controls.Add(surface);Controls.Add(controls);
+    }
+    internal void SetPinPreference(bool pinned){pinnedPreference=pinned;ApplyOverlay(overlayMode);LayoutChanged?.Invoke();}
+    internal void ApplyOverlay(bool overlay){
+        overlayMode=overlay&&!Expanded;bool desired=pinnedPreference||overlayMode;
+        if(TopMost!=desired)TopMost=desired;
+    }
+    public void ToggleExpanded(){
+        if(Expanded){RestoreSize();return;}
+        BeforeExpand?.Invoke(this);restoredBounds=Bounds;
+        var area=Screen.FromControl(this).WorkingArea;
+        Expanded=true;expandButton.Text="Restore";ApplyOverlay(false);LayoutChanged?.Invoke();
+        Bounds=area;QueueLayoutUpdate();
+    }
+    public void RestoreSize(){
+        if(!Expanded)return;Expanded=false;expandButton.Text="Full Screen";
+        Bounds=restoredBounds;ApplyOverlay(false);LayoutChanged?.Invoke();
+    }
+    private void QueueLayoutUpdate(){
+        if(!Expanded||layoutQueued||!IsHandleCreated||IsDisposed)return;
+        layoutQueued=true;
+        BeginInvoke((Action)(()=>{layoutQueued=false;if(Expanded&&!IsDisposed)LayoutChanged?.Invoke();}));
+    }
+    protected override void OnActivated(EventArgs e){base.OnActivated(e);QueueLayoutUpdate();}
+    protected override void WndProc(ref Message m){
+        // Intercept maximize/restore so no isolated fullscreen or hidden sibling previews.
+        const int WM_SYSCOMMAND=0x0112,SC_MAXIMIZE=0xF030,SC_RESTORE=0xF120,WM_WINDOWPOSCHANGED=0x0047;
+        if(m.Msg==WM_SYSCOMMAND){
+            int command=(int)(m.WParam.ToInt64()&0xfff0L);
+            if(command==SC_MAXIMIZE||(command==SC_RESTORE&&Expanded)){ToggleExpanded();return;}
+        }
+        base.WndProc(ref m);
+        if(m.Msg==WM_WINDOWPOSCHANGED)QueueLayoutUpdate();
     }
     public bool Receive(string jpeg){try{var bytes=Convert.FromBase64String(jpeg);using var stream=new MemoryStream(bytes);using var image=Image.FromStream(stream,true,true);if(image.Width<1||image.Height<1||image.Width>1920||image.Height>1080)return false;surface.Receive(new Bitmap(image));return true;}catch(ArgumentException){return false;}catch(FormatException){return false;}catch(OutOfMemoryException){return false;}}
 }
