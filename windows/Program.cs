@@ -19,7 +19,8 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--self-test") return SelfTest();
         if (args.Length == 0 || !string.Equals(args[0], Origin, StringComparison.Ordinal)) return 2;
         using var host = new Host(Console.OpenStandardInput(), Console.OpenStandardOutput());
-        Application.Run(host);
+        var keyboard=new PreviewKeyboardFilter();Application.AddMessageFilter(keyboard);
+        try{Application.Run(host);}finally{Application.RemoveMessageFilter(keyboard);}
         return 0;
     }
     private static int SelfTest()
@@ -43,6 +44,25 @@ internal static class Program
             button.PerformClick();
         }
         if(!commands.SequenceEqual(new[]{"back10","toggle","forward10","return"})||other.Count!=0)return 8;
+        commands.Clear();
+        if(!PreviewKeyboardFilter.Route(first,Keys.Left,Keys.None,true,false)||
+           !PreviewKeyboardFilter.Route(first,Keys.Right,Keys.None,true,false)||
+           !PreviewKeyboardFilter.Route(first,Keys.Space,Keys.None,true,false)||
+           !PreviewKeyboardFilter.Route(first,Keys.Space,Keys.None,true,true)||
+           !PreviewKeyboardFilter.Route(first,Keys.Space,Keys.None,false,false)||
+           PreviewKeyboardFilter.Route(first,Keys.Space,Keys.Control,true,false)||
+           PreviewKeyboardFilter.Route(first,Keys.A,Keys.None,true,false)||
+           !PreviewKeyboardFilter.Route(second,Keys.Space,Keys.None,true,false))return 19;
+        if(!commands.SequenceEqual(new[]{"back10","forward10","toggle"})||!other.SequenceEqual(new[]{"toggle"}))return 20;
+        first.Activate();Application.DoEvents();
+        var keyFilter=new PreviewKeyboardFilter();
+        if(Form.ActiveForm==first){
+            var focused=first.Controls.Find("toggle",true).Single();focused.Focus();
+            var msg=Message.Create(focused.Handle,0x0100,(IntPtr)Keys.Right,IntPtr.Zero);
+            if(!keyFilter.PreFilterMessage(ref msg)||commands.Last()!="forward10")return 21;
+            var inactive=Message.Create(second.Handle,0x0100,(IntPtr)Keys.Left,IntPtr.Zero);
+            if(keyFilter.PreFilterMessage(ref inactive)||other.Count!=1)return 22;
+        }
         first.ReportStatus("Paused");
         if(first.Controls.Find("mediaStatus",true).SingleOrDefault()?.Text!="Paused")return 9;
         if(second.Controls.Find("mediaStatus",true).SingleOrDefault()?.Text=="Paused")return 10;
@@ -159,6 +179,29 @@ internal static class PreviewGroup
                 SetWindowPos(p.Handle,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
     }
 }
+// App-local message filter: handle keys before focused buttons/checkboxes
+// can consume them. Never registers global keyboard hooks or shortcuts.
+internal sealed class PreviewKeyboardFilter : IMessageFilter
+{
+    internal static string? Command(Keys key,Keys modifiers)
+    {
+        if((modifiers&(Keys.Control|Keys.Shift|Keys.Alt))!=0)return null;
+        return key switch{Keys.Space=>"toggle",Keys.Left=>"back10",Keys.Right=>"forward10",_=>null};
+    }
+    internal static bool Route(Preview preview,Keys key,Keys modifiers,bool down,bool repeat)
+    {
+        var command=Command(key,modifiers);if(command==null)return false;
+        if(down&&!repeat)preview.SendTransport(command);return true;
+    }
+    public bool PreFilterMessage(ref Message m)
+    {
+        const int WM_KEYDOWN=0x0100,WM_KEYUP=0x0101;
+        if(m.Msg!=WM_KEYDOWN&&m.Msg!=WM_KEYUP)return false;
+        // A message must belong to the currently active floating preview.
+        if(Control.FromChildHandle(m.HWnd)?.FindForm() is not Preview preview||Form.ActiveForm!=preview)return false;
+        return Route(preview,(Keys)m.WParam.ToInt64(),Control.ModifierKeys,m.Msg==WM_KEYDOWN,(m.LParam.ToInt64()&(1L<<30))!=0);
+    }
+}
 internal sealed class Preview : Form
 {
     private readonly PreviewSurface surface;
@@ -172,6 +215,7 @@ internal sealed class Preview : Form
     public event Action<string>? TransportRequested;
     public event Action? ReturnRequested;
     public void ReportStatus(string status)=>mediaStatus.Text=status;
+    internal void SendTransport(string command){ReportStatus("…");TransportRequested?.Invoke(command);}
     public Preview(int tabId,int ordinal,RectangleF? crop)
     {
         Text=$"SN MultiPiP • Tab {ordinal}";TopMost=true;ShowInTaskbar=false;
@@ -188,9 +232,9 @@ internal sealed class Preview : Form
             var b=new Button{Name=name,Text=title,AutoSize=true,Margin=new Padding(3,3,3,3),AccessibleName=hint};
             b.Click+=(_,_)=>action();return b;
         }
-        var toolbar=Row();var rewind=ControlButton("back10","−10s","Seek back ten seconds",()=>{ReportStatus("…");TransportRequested?.Invoke("back10");});
-        var play=ControlButton("toggle","Play / Pause","Play or pause video",()=>{ReportStatus("…");TransportRequested?.Invoke("toggle");});
-        var forward=ControlButton("forward10","+10s","Seek forward ten seconds",()=>{ReportStatus("…");TransportRequested?.Invoke("forward10");});
+        var toolbar=Row();var rewind=ControlButton("back10","−10s","Seek back ten seconds (Left Arrow)",()=>SendTransport("back10"));
+        var play=ControlButton("toggle","Play / Pause","Play or pause video (Space)",()=>SendTransport("toggle"));
+        var forward=ControlButton("forward10","+10s","Seek forward ten seconds (Right Arrow)",()=>SendTransport("forward10"));
         toolbar.Controls.AddRange([rewind,play,forward]);
         var backRow=Row();var back=ControlButton("return","↩ Back to Tab","Return to original Chrome tab",()=>ReturnRequested?.Invoke());
         expandButton=ControlButton("expand","Full Screen","Fill display with other previews above",ToggleExpanded);
